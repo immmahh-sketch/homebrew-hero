@@ -143,6 +143,8 @@ nav.primary a:hover { color: var(--amber-light); }
   min-width: 150px;
 }
 .store-badge strong { font-size: 14.5px; color: var(--text); font-family: 'Fraunces', serif; }
+a.store-badge { text-decoration: none; transition: border-color .15s; }
+a.store-badge:hover { border-color: var(--amber-light); }
 
 /* ---------- Phone mockup ---------- */
 .phone {
