@@ -719,6 +719,7 @@
     <section class="panel active" id="panel-overview">
       <div id="killSwitchBanner"></div>
       <div id="inkbirdShareBanner"></div>
+      <div id="aiMarginBanner"></div>
       <div class="stat-row" id="overviewStats"></div>
 
       <h2 class="section-title">Growth — last 30 days</h2>
@@ -1988,7 +1989,7 @@
     btn.disabled = true;
     btn.textContent = '↻ Refreshing…';
     try {
-      const results = await Promise.allSettled([loadUsers(), loadDevices(), loadKits(), loadSpend(), loadUptake(), loadRevenue(), loadProfit(), loadDeviceSpend(), loadSuggestions(), loadCountryRequests(), loadCloneRequests(), loadBrandLogoGaps(), loadTesters(), loadQrScans(), loadSiteVisits(), loadGrowthStats(), loadWinbackOffers(), loadAppConfig(), loadKillSwitchAlerts(), loadInkbirdShareRequests(), loadForumContent(), loadSpecialRoles(), loadModerationLog(), loadRecipeBoard(), loadBlockedNames(), loadCancellationFeedback(), loadMailingList(), loadRetailerCatalog(), loadAiCallLog(), loadFeatureUsage(), loadAiReports(), loadTodoList(), loadClientErrors(), loadBuildLog()]);
+      const results = await Promise.allSettled([loadUsers(), loadDevices(), loadKits(), loadSpend(), loadUptake(), loadRevenue(), loadProfit(), loadDeviceSpend(), loadSuggestions(), loadCountryRequests(), loadCloneRequests(), loadBrandLogoGaps(), loadTesters(), loadQrScans(), loadSiteVisits(), loadGrowthStats(), loadWinbackOffers(), loadAppConfig(), loadKillSwitchAlerts(), loadInkbirdShareRequests(), loadAiMarginFlags(), loadForumContent(), loadSpecialRoles(), loadModerationLog(), loadRecipeBoard(), loadBlockedNames(), loadCancellationFeedback(), loadMailingList(), loadRetailerCatalog(), loadAiCallLog(), loadFeatureUsage(), loadAiReports(), loadTodoList(), loadClientErrors(), loadBuildLog()]);
       const failed = results.filter((r) => r.status === 'rejected');
       if (failed.length > 0) {
         console.error('refreshAll: sections that failed to load', failed);
@@ -3462,6 +3463,30 @@ Don't assume this prompt is fully current — spot-check anything you're about t
       await call('acknowledge_kill_switch_alert', { id });
       await Promise.all([loadDevices(), loadKillSwitchAlerts()]);
     } catch (e) { alert('Failed to unban: ' + e.message); }
+  }
+
+  // AI margin watch: subscribers whose AI cost (last 30 days) is at or above
+  // half of what they pay. Server side: admin-dashboard list_ai_margin_flags.
+  async function loadAiMarginFlags() {
+    const banner = document.getElementById('aiMarginBanner');
+    try {
+      const data = await call('list_ai_margin_flags');
+      if (!data.flagged.length && !data.watching.length) { banner.innerHTML = ''; return; }
+      const row = (x, tag) => (
+        '<div class="inkbird-share-row">' +
+        '<div class="meta"><span class="mono">' + escapeHtml(x.deviceId) + '</span> — ' + escapeHtml(x.tier) +
+        ' — AI cost $' + x.costUsd.toFixed(2) + ' of $' + x.revenueUsd.toFixed(2) + ' revenue (' + Math.round(x.pctOfRevenue * 100) + '%) ' + tag + '</div>' +
+        '</div>'
+      );
+      banner.innerHTML =
+        '<div class="inkbird-share-banner">' +
+        '<div class="inkbird-share-banner-title">🤖 AI cost vs subscription revenue — ' + data.flagged.length + ' over ' + Math.round(data.ratio * 100) + '%' +
+        (data.watching.length ? ', ' + data.watching.length + ' close' : '') + ' (' + data.activeSubscribers + ' paying, last ' + data.windowDays + ' days)</div>' +
+        data.flagged.map((x) => row(x, 'OVER')).join('') +
+        data.watching.map((x) => row(x, 'close')).join('') +
+        '<div class="footnote">Revenue is the lowest price each tier is sold at, converted to USD and net of a 15 percent store fee, so a full-price subscriber is held to a stricter bar than needed. Counts every AI call, including scans that are not metered. Hero Helper and Owner accounts never appear here.</div>' +
+        '</div>';
+    } catch (e) { console.error(e); }
   }
 
   async function loadInkbirdShareRequests() {
